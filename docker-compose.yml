@@ -1,0 +1,60 @@
+services:
+  api:
+    build: .
+    environment:
+      # pgvector-enabled Postgres
+      DATABASE_URL: postgresql+psycopg://ollama:ollama@postgres:5432/ollama
+      # Ollama running in Docker
+      OLLAMA_BASE_URL: http://ollama:11434
+      # Models
+      LLM_MODEL: mistral
+      EMBED_MODEL: nomic-embed-text
+      STORAGE_DIR: /storage
+    ports:
+      - "8000:8000"
+    volumes:
+      - storage:/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ollama
+      POSTGRES_PASSWORD: ollama
+      POSTGRES_DB: ollama
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ollama"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    # GPU on Linux with NVIDIA Container Toolkit:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  pgdata:
+  storage:
+  ollama_data:
+
